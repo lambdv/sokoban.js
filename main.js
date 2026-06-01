@@ -22,7 +22,7 @@ let debug = document.querySelector("#debug");
 
 let holdingCtrl = false;
 
-const actualState = {
+let state = {
   worldMap: [
     [0, 0, 0, 0, 0, 0, 0],
     [1, 0, 0],
@@ -39,18 +39,10 @@ const actualState = {
 
 const stateHistory = [];
 
-function createStateProxy(target) {
-  return new Proxy(target, {
-    set(target, property, value) {
-      //console.log("state changed: " + performance.now().toString() + " at tick " + tick);
-      stateHistory.push(structuredClone(target));
-      target[property] = value;
-      return true;
-    },
-  });
+function commitState(nextState) {
+  stateHistory.push(structuredClone(state));
+  state = nextState;
 }
-
-let state = createStateProxy(actualState);
 
 let activeDirection = null;
 
@@ -149,9 +141,8 @@ document.addEventListener("keydown", (event) => {
   if (holdingCtrl && event.key === "z") {
     console.log("pop");
     const prevState = stateHistory.pop();
-    //actualState = prevState;
-    //restoreState(prevState);
-    state = createStateProxy(prevState);
+    if (prevState === undefined) return;
+    state = prevState;
   }
 });
 
@@ -207,8 +198,10 @@ function handleMovement() {
 
   let playerBlocked = false;
 
-  state.worldObjects
-    .filter((obj) => (obj.type = "bolder"))
+  const nextState = structuredClone(state);
+
+  nextState.worldObjects
+    .filter((obj) => obj.type === "bolder")
     .map((obj) => {
       if (playerBlocked) return;
       if (doesItCollide(futureplayer, obj)) {
@@ -223,7 +216,8 @@ function handleMovement() {
     });
   if (playerBlocked) return;
 
-  state.player = futureplayer;
+  nextState.player = futureplayer;
+  commitState(nextState);
 }
 function doesItCollide(p1, p2) {
   if (p1.x === p2.x && p1.y === p2.y) return true;
