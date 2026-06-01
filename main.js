@@ -20,24 +20,42 @@ let lastFrameTime = performance.now();
 
 let debug = document.querySelector("#debug");
 
-const worldMap = [
-  [0, 0, 0, 0, 0, 0, 0],
-  [1, 0, 0],
-  [0, 0, 0],
-  [0, 0, 0, 1],
-];
+let holdingCtrl = false;
 
-const worldObjects = [{ x: 1, y: 1, type: "bolder" }];
+const actualState = {
+  worldMap: [
+    [0, 0, 0, 0, 0, 0, 0],
+    [1, 0, 0],
+    [0, 0, 0],
+    [0, 0, 0, 1],
+  ],
+  player: {
+    x: 0,
+    y: 0,
+  },
 
-let player = {
-  x: 0,
-  y: 0,
+  worldObjects: [{ x: 1, y: 1, type: "bolder" }],
 };
+
+const stateHistory = [];
+
+function createStateProxy(target) {
+  return new Proxy(target, {
+    set(target, property, value) {
+      //console.log("state changed: " + performance.now().toString() + " at tick " + tick);
+      stateHistory.push(structuredClone(target));
+      target[property] = value;
+      return true;
+    },
+  });
+}
+
+let state = createStateProxy(actualState);
 
 let activeDirection = null;
 
-const MOVE_INTERVAL_MS = 150;
-let movementTimer = 0;
+const MOVE_INTERVAL_MS = 300;
+let nextMoveTime = 0;
 
 // renders the world
 function render(delta) {
@@ -49,8 +67,8 @@ function render(delta) {
   ctx.save();
   ctx.scale(scale, scale);
 
-  let worldHeight = worldMap.length;
-  let worldWidth = worldMap
+  let worldHeight = state.worldMap.length;
+  let worldWidth = state.worldMap
     .map((x) => x.length)
     .reduce((x, y) => (x > y ? x : y));
   // get center and then offset based on map
@@ -60,9 +78,9 @@ function render(delta) {
   };
 
   // render world
-  worldMap.forEach((yt, j) => {
+  state.worldMap.forEach((yt, j) => {
     yt.forEach((xt, i) => {
-      ctx.fillStyle = xt === 1 ? "blue" : "yellow";
+      ctx.fillStyle = xt === 1 ? "#1d62e4" : "#47f6ff";
       let x = centerOffset.x + i * TILE_SIZE;
       let y = centerOffset.y + j * TILE_SIZE;
 
@@ -70,8 +88,8 @@ function render(delta) {
     });
   });
 
-  worldObjects.forEach((obj) => {
-    ctx.fillStyle = "green";
+  state.worldObjects.forEach((obj) => {
+    ctx.fillStyle = "#937ee7";
     ctx.fillRect(
       obj.x * TILE_SIZE + centerOffset.x,
       obj.y * TILE_SIZE + centerOffset.y,
@@ -80,12 +98,12 @@ function render(delta) {
     );
   });
 
-  // render player
-  ctx.fillStyle = "red";
+  // render state.player
+  ctx.fillStyle = "#ce8dad";
   ctx.beginPath();
 
-  let x = TILE_SIZE / 2 + centerOffset.x + player.x * TILE_SIZE;
-  let y = TILE_SIZE / 2 + centerOffset.y + player.y * TILE_SIZE;
+  let x = TILE_SIZE / 2 + centerOffset.x + state.player.x * TILE_SIZE;
+  let y = TILE_SIZE / 2 + centerOffset.y + state.player.y * TILE_SIZE;
   ctx.arc(x, y, TILE_SIZE / 2, 0, 2 * Math.PI);
   ctx.fill();
 
@@ -96,15 +114,14 @@ function render(delta) {
 
 // main game loop
 function gameloop() {
-  let rn = performance.now();
+  const now = performance.now();
 
-  let delta = rn - lastFrameTime;
-  lastFrameTime = rn;
-  movementTimer += delta;
+  const delta = now - lastFrameTime;
+  lastFrameTime = now;
 
-  if (movementTimer >= MOVE_INTERVAL_MS) {
+  if (activeDirection !== null && now >= nextMoveTime) {
     handleMovement();
-    movementTimer = 0;
+    nextMoveTime = now + MOVE_INTERVAL_MS;
   }
 
   let fps = 1000 / delta;
@@ -124,11 +141,25 @@ function vectorAdd(v1, v2) {
 }
 
 document.addEventListener("keydown", (event) => {
+  if (event.repeat) return;
   handleMovementKeyPress(event.key, true);
+  if (event.key === "Control") {
+    holdingCtrl = true;
+  }
+  if (holdingCtrl && event.key === "z") {
+    console.log("pop");
+    const prevState = stateHistory.pop();
+    //actualState = prevState;
+    //restoreState(prevState);
+    state = createStateProxy(prevState);
+  }
 });
 
 document.addEventListener("keyup", (event) => {
   handleMovementKeyPress(event.key, false);
+  if (event.key === "Control") {
+    holdingCtrl = false;
+  }
 });
 
 function handleMovementKeyPress(direction, value) {
@@ -137,12 +168,13 @@ function handleMovementKeyPress(direction, value) {
   if (!validDirections.includes(direction)) {
     return;
   }
-
   if (value) {
+    // when movement key is going down
+    const wasIdle = activeDirection === null;
     activeDirection = direction;
-    if (movementTimer >= MOVE_INTERVAL_MS) {
-      handleMovement();
-      movementTimer = 0;
+
+    if (wasIdle) {
+      nextMoveTime = performance.now();
     }
   } else if (activeDirection === direction) {
     activeDirection = null;
@@ -169,11 +201,29 @@ function handleMovement() {
       return;
   }
 
-  const futurePlayer = vectorAdd(player, velocityVector);
+  const futureplayer = vectorAdd(state.player, velocityVector);
 
-  if (!isInBounds(futurePlayer)) return;
+  if (!isInBounds(futureplayer)) return;
 
-  player = futurePlayer;
+  let playerBlocked = false;
+
+  state.worldObjects
+    .filter((obj) => (obj.type = "bolder"))
+    .map((obj) => {
+      if (playerBlocked) return;
+      if (doesItCollide(futureplayer, obj)) {
+        let futureObject = vectorAdd(obj, velocityVector);
+        if (!isInBounds(futureObject)) {
+          playerBlocked = true;
+          return;
+        }
+        obj.x = futureObject.x;
+        obj.y = futureObject.y;
+      }
+    });
+  if (playerBlocked) return;
+
+  state.player = futureplayer;
 }
 function doesItCollide(p1, p2) {
   if (p1.x === p2.x && p1.y === p2.y) return true;
@@ -182,8 +232,8 @@ function doesItCollide(p1, p2) {
 
 function isInBounds(obj) {
   if (obj.x < 0 || obj.y < 0) return false;
-  if (obj.y >= worldMap.length) return false;
-  let slice = worldMap[obj.y];
+  if (obj.y >= state.worldMap.length) return false;
+  let slice = state.worldMap[obj.y];
   if (obj.x >= slice.length) return false;
   return true;
 }
