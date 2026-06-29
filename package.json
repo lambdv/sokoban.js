@@ -2,13 +2,21 @@
   "name": "engine",
   "version": "1.0.0",
   "main": "index.js",
+  "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "vite": "latest"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vite": "^8.0.15",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^7.0.3"
   }
 }
