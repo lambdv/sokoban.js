@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>engine</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      #viewport {
+        width: 100%;
+        margin: 0;
+        background-color: #01081a;
+        padding: 0;
+        outline: none;
+        display: block;
+      }
+    </style>
+    
+  </head>
+  <body style="overflow-y: hidden">
+    <span
+      id="debug"
+      style="
+        position: absolute;
+        top: 10px;
+        z-index: 10;
+        background-color: rgba(0, 0, 0, 0.2);
+        color: white;
+        padding: 10px;
+        border-radius: 10px;
+      "
+    ></span>
+    <canvas id="viewport"></canvas>
+  <script>(function(){let e=document.createElement(`link`).relList;if(e&&e.supports&&e.supports(`modulepreload`))return;for(let e of document.querySelectorAll(`link[rel="modulepreload"]`))n(e);new MutationObserver(e=>{for(let t of e)if(t.type===`childList`)for(let e of t.addedNodes)e.tagName===`LINK`&&e.rel===`modulepreload`&&n(e)}).observe(document,{childList:!0,subtree:!0});function t(e){let t={};return e.integrity&&(t.integrity=e.integrity),e.referrerPolicy&&(t.referrerPolicy=e.referrerPolicy),e.crossOrigin===`use-credentials`?t.credentials=`include`:e.crossOrigin===`anonymous`?t.credentials=`omit`:t.credentials=`same-origin`,t}function n(e){if(e.ep)return;e.ep=!0;let n=t(e);fetch(e.href,n)}})();function e(e){return{ok:!0,value:e}}function t(e){return{ok:!1,error:e}}function n(e){return{value:e,ok:!0}}function r(){return{ok:!1}}function i(e){throw Error(e)}function a(){return{TILE_SIZE:32,TILE_WIDTH:20,TILE_HEIGHT:20,MOVE_INTERVAL_MS:300}}function o(){return{worldMap:[[0,0,0,0,0,0,0],[1,0,0],[0,0,0],[0,0,0,1]],player:{x:0,y:0},worldObjects:[{x:1,y:1,type:`bolder`},{x:1,y:2,type:`bolder`},{x:6,y:0,type:`teleporter`}]}}function s(){return{tick:0,currentLevel:0,lastFrameTime:performance.now(),holdingCtrl:!1,activeDirection:r(),nextMoveTime:0}}var c=class e{x;y;constructor(e,t){this.x=e,this.y=t}static new(t,n){return new e(t,n)}static add(e,t){return{x:e.x+t.x,y:e.y+t.y}}};function l(e,t){e.stateHistory.push(structuredClone(e.state)),e.state=t}function u(e,t){let{ctx:n,canvas:r,state:i,config:a}=e;n.clearRect(0,0,r.width,r.height);let o=Math.max(1,Math.floor(Math.min(r.width/640,r.height/360)));n.save(),n.scale(o,o);let s=i.worldMap.length,c=i.worldMap.map(e=>e.length).reduce((e,t)=>e>t?e:t),l={x:r.width/o/2-c*a.TILE_SIZE/2,y:r.height/o/2-s*a.TILE_SIZE/2};i.worldMap.forEach((e,t)=>{e.forEach((e,r)=>{n.fillStyle=e===1?`#1d62e4`:`#47f6ff`;let i=l.x+r*a.TILE_SIZE,o=l.y+t*a.TILE_SIZE;n.fillRect(i,o,a.TILE_SIZE,a.TILE_SIZE)})}),i.worldObjects.forEach(e=>{switch(e.type){case`bolder`:n.fillStyle=`#937ee7`,n.fillRect(e.x*a.TILE_SIZE+l.x,e.y*a.TILE_SIZE+l.y,a.TILE_SIZE,a.TILE_SIZE);break;case`teleporter`:n.fillStyle=`#b57600`,n.fillRect(e.x*a.TILE_SIZE+l.x,e.y*a.TILE_SIZE+l.y,a.TILE_SIZE,a.TILE_SIZE);break}}),n.fillStyle=`#ce8dad`,n.beginPath();let u=a.TILE_SIZE/2+l.x+i.player.x*a.TILE_SIZE,d=a.TILE_SIZE/2+l.y+i.player.y*a.TILE_SIZE;n.arc(u,d,a.TILE_SIZE/2,0,2*Math.PI),n.fill(),n.restore()}function d(e){let t=performance.now(),n=t-e.context.lastFrameTime;e.context.lastFrameTime=t,e.context.activeDirection.ok&&t>=e.context.nextMoveTime&&(p(e),e.context.nextMoveTime=t+e.config.MOVE_INTERVAL_MS);let r=1e3/n;e.debug&&(e.debug.innerHTML=`tick: ${e.context.tick}<br/> FPS: ${r.toFixed(0)}`),u(e,n),e.context.tick++,requestAnimationFrame(()=>d(e))}function f(e,t,i){if([`ArrowDown`,`ArrowUp`,`ArrowLeft`,`ArrowRight`].includes(t))if(i){let r=!e.context.activeDirection.ok;e.context.activeDirection=n(t),r&&(e.context.nextMoveTime=performance.now())}else e.context.activeDirection.ok&&e.context.activeDirection.value===t&&(e.context.activeDirection=r())}function p(e){if(!e.context.activeDirection.ok)return;let t=e.context.activeDirection.value,n=c.new(0,0);switch(t){case`ArrowDown`:n.y=1;break;case`ArrowUp`:n.y=-1;break;case`ArrowLeft`:n.x=-1;break;case`ArrowRight`:n.x=1;break;default:return}let r=c.add(c.new(e.state.player.x,e.state.player.y),n);if(!h(e,r))return;let i=!1,a=structuredClone(e.state);a.worldObjects.filter(e=>e.type===`bolder`).map(t=>{if(!i&&m(r,t)){let r=c.add(c.new(t.x,t.y),n);if(a.worldObjects.filter(e=>e.type===`bolder`).find(e=>e.x===r.x&&e.y===r.y)||!h(e,r)){i=!0;return}t.x=r.x,t.y=r.y}}),!i&&(a.player=r,l(e,a))}function m(e,t){return e.x===t.x&&e.y===t.y}function h(e,t){if(t.x<0||t.y<0||t.y>=e.state.worldMap.length)return!1;let n=e.state.worldMap[t.y];return!(n&&t.x>=n.length)}async function g(){let e=a(),t=s(),n=o(),r={canvas:null,ctx:null,debug:document.getElementById(`debug`),config:e,state:n,context:t,stateHistory:[]},c=_(r);c.ok||i(c.error),document.addEventListener(`keydown`,e=>{if(!e.repeat&&(f(r,e.key,!0),e.key===`Control`&&(r.context.holdingCtrl=!0),r.context.holdingCtrl&&e.key===`z`)){console.log(`pop`);let e=r.stateHistory.pop();if(e===void 0)return;r.state=e}}),document.addEventListener(`keyup`,e=>{f(r,e.key,!1),e.key===`Control`&&(r.context.holdingCtrl=!1)}),d(r)}g();function _(n){let r=document.querySelector(`#viewport`);if(!r)return t(`couldn't find canvas in document`);let i=r.getContext(`2d`);if(!i)return t(`couldn't get context from canvas`);n.canvas=r,n.ctx=i;let a=()=>{r.width=window.innerWidth,r.height=window.innerHeight};return window.addEventListener(`resize`,a),a(),e(i)}</script>
+  </body>
+</html>
